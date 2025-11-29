@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Examen en Curso</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f6f8; padding: 20px; max-width: 800px; margin: 0 auto; }
+        .card { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h1 { border-bottom: 2px solid #007bff; padding-bottom: 10px; margin-top: 0; }
+        
+        .pregunta { margin-bottom: 25px; padding: 15px; background: #fafafa; border-radius: 6px; border: 1px solid #eee; }
+        .enunciado { font-weight: bold; font-size: 1.1rem; margin-bottom: 10px; display: block; }
+        
+        label { display: block; margin: 8px 0; cursor: pointer; padding: 8px; border-radius: 4px; transition: background 0.2s; }
+        label:hover { background-color: #e9ecef; }
+        input[type="radio"] { margin-right: 10px; transform: scale(1.2); }
+
+        .btn-enviar { width: 100%; padding: 15px; background-color: #28a745; color: white; border: none; border-radius: 6px; font-size: 1.2rem; font-weight: bold; cursor: pointer; margin-top: 20px; }
+        .btn-enviar:hover { background-color: #218838; }
+        .btn-volver { background: #6c757d; color: white; padding: 5px 10px; text-decoration: none; border-radius: 4px; font-size: 0.9rem; float: right; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <a href="dashboard.html" class="btn-volver">Cancelar</a>
+        <h1 id="titulo">Cargando...</h1>
+        
+        <form id="form-examen">
+            <div id="preguntas-container"></div>
+            <button type="submit" class="btn-enviar">Terminar y Calificar</button>
+        </form>
+    </div>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const pruebaId = params.get('id');
+        const usuarioId = localStorage.getItem('usuario_id');
+
+        if (!pruebaId || !usuarioId) window.location.href = 'dashboard.html';
+
+        async function iniciar() {
+            // 1. Obtener preguntas
+            const res = await fetch(`/api/preguntas?prueba_id=${pruebaId}`);
+            const preguntas = await res.json();
+            
+            // Ponemos un título genérico o buscamos el nombre (simplificado por ahora)
+            document.getElementById('titulo').textContent = "Examen #" + pruebaId;
+
+            const contenedor = document.getElementById('preguntas-container');
+            
+            if (preguntas.length === 0) {
+                contenedor.innerHTML = "<p>Error: Este examen no tiene preguntas.</p>";
+                return;
+            }
+
+            // 2. Dibujar preguntas
+            preguntas.forEach((p, index) => {
+                const div = document.createElement('div');
+                div.className = 'pregunta';
+                div.innerHTML = `
+                    <span class="enunciado">${index + 1}. ${p.enunciado}</span>
+                    <label><input type="radio" name="p_${p.id}" value="a" required> ${p.a}</label>
+                    <label><input type="radio" name="p_${p.id}" value="b"> ${p.b}</label>
+                    <label><input type="radio" name="p_${p.id}" value="c"> ${p.c}</label>
+                    <label><input type="radio" name="p_${p.id}" value="d"> ${p.d}</label>
+                `;
+                contenedor.appendChild(div);
+            });
+        }
+
+        // 3. Enviar Respuestas
+        document.getElementById('form-examen').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if(!confirm("¿Estás seguro de enviar? No podrás cambiar tus respuestas.")) return;
+
+            const formData = new FormData(e.target);
+            const respuestas = {};
+
+            for (let [key, value] of formData.entries()) {
+                const idPregunta = key.split('_')[1]; // p_1 -> 1
+                respuestas[idPregunta] = value;
+            }
+
+            try {
+                const res = await fetch('/api/calificar', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        usuario_id: parseInt(usuarioId),
+                        prueba_id: parseInt(pruebaId),
+                        respuestas: respuestas
+                    })
+                });
+
+                const resultado = await res.json();
+
+                if (resultado.estado === 'ok') {
+                    alert("✅ NOTA FINAL: " + resultado.nota + "\n" + resultado.mensaje);
+                    window.location.href = 'dashboard.html';
+                } else {
+                    alert("⚠️ " + resultado.mensaje);
+                    window.location.href = 'dashboard.html';
+                }
+
+            } catch (err) {
+                alert("Error de conexión");
+            }
+        });
+
+        iniciar();
+    </script>
+</body>
+</html>

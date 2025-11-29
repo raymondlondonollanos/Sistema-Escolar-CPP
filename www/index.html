@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Acceso Escolar</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #e9ecef; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .login-card { background: white; padding: 2.5rem; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); width: 320px; }
+        h2 { text-align: center; color: #2c3e50; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: center; gap: 10px;}
+        .form-group { margin-bottom: 1.2rem; }
+        label { display: block; margin-bottom: 0.5rem; color: #555; font-weight: 500; }
+        input { width: 100%; padding: 0.8rem; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 1rem; transition: border-color 0.3s; }
+        input:focus { border-color: #007bff; outline: none; }
+        button { width: 100%; padding: 0.8rem; background-color: #007bff; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 1.1rem; font-weight: 600; transition: background 0.3s; }
+        button:hover { background-color: #0056b3; }
+        #mensaje { margin-top: 1rem; text-align: center; font-size: 0.95rem; min-height: 20px; }
+        .error { color: #dc3545; }
+        .success { color: #28a745; }
+    </style>
+</head>
+<body>
+
+    <div class="login-card">
+        <h2>🎓 Acceso Escolar</h2>
+        <form id="loginForm">
+            <div class="form-group">
+                <label>Email:</label>
+                <input type="email" id="email" required placeholder="ej: director@escuela.com">
+            </div>
+            <div class="form-group">
+                <label>Contraseña:</label>
+                <input type="password" id="password" required placeholder="••••••••">
+            </div>
+            <button type="submit" id="btnEntrar">Entrar</button>
+        </form>
+        <div id="mensaje"></div>
+    </div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const mensajeDiv = document.getElementById('mensaje');
+            const btn = document.getElementById('btnEntrar');
+
+            // Feedback visual
+            mensajeDiv.textContent = "Verificando...";
+            mensajeDiv.className = "";
+            btn.disabled = true;
+            btn.style.opacity = "0.7";
+
+            try {
+                const respuesta = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, password: password })
+                });
+
+                if (!respuesta.ok) throw new Error("Error de red o servidor");
+
+                const datos = await respuesta.json();
+
+                if (datos.estado === 'ok') {
+                    mensajeDiv.textContent = "✅ Bienvenido, " + datos.usuario;
+                    mensajeDiv.className = "success";
+                    
+                    // Guardar sesión
+                    localStorage.setItem('usuario_nombre', datos.usuario);
+                    localStorage.setItem('usuario_id', datos.id);
+                    localStorage.setItem('usuario_rol', datos.rol);
+
+                    // Redirección inteligente por Rol
+                    setTimeout(() => {
+                        if (datos.rol === 'admin') {
+                            window.location.href = 'admin.html';
+                        } else if (datos.rol === 'docente') {
+                            window.location.href = 'docente.html';
+                        } else {
+                            window.location.href = 'dashboard.html';
+                        }
+                    }, 1000);
+                } else {
+                    mensajeDiv.textContent = "❌ " + (datos.mensaje || "Credenciales incorrectas");
+                    mensajeDiv.className = "error";
+                    btn.disabled = false;
+                    btn.style.opacity = "1";
+                }
+
+            } catch (error) {
+                console.error(error);
+                mensajeDiv.textContent = "Error de conexión con el servidor.";
+                mensajeDiv.className = "error";
+                btn.disabled = false;
+                btn.style.opacity = "1";
+            }
+        });
+    </script>
+</body>
+</html>

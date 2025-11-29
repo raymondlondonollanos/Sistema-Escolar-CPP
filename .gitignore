@@ -1,0 +1,26 @@
+# Ignorar carpetas de compilación de Visual Studio
+out/
+build/
+.vs/
+x64/
+Debug/
+Release/
+
+# Ignorar ejecutables y binarios
+*.exe
+*.dll
+*.lib
+*.pdb
+*.ilk
+*.obj
+*.iobj
+*.ipdb
+
+# Ignorar archivos de usuario
+*.user
+*.suo
+*.opensdf
+*.sdf
+
+# Ignorar carpeta de dependencias de vcpkg
+vcpkg_installed/

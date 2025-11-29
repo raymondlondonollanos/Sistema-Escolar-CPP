@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Administrador</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #2c3e50; padding: 20px; color: #333; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        
+        /* Cabecera */
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; color: white; }
+        .btn-logout { background: #e74c3c; color: white; padding: 8px 15px; border-radius: 4px; text-decoration: none; font-weight: bold; font-size: 0.9rem; }
+        
+        /* Paneles Blancos */
+        .panel { background: white; padding: 25px; border-radius: 8px; margin-bottom: 25px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h3 { margin-top: 0; border-bottom: 2px solid #ecf0f1; padding-bottom: 10px; color: #2c3e50; }
+        
+        /* Formulario */
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        input, select { padding: 10px; width: 100%; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        button { cursor: pointer; border: none; border-radius: 4px; font-weight: bold; color: white; transition: opacity 0.2s; }
+        button:hover { opacity: 0.9; }
+        
+        .btn-crear { background-color: #27ae60; padding: 12px; grid-column: span 2; font-size: 1rem; margin-top: 10px; }
+        
+        /* Tabla */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th { background: #34495e; color: white; padding: 12px; text-align: left; }
+        td { padding: 10px; border-bottom: 1px solid #eee; }
+        tr:hover { background-color: #f8f9fa; }
+        
+        .rol-badge { padding: 4px 8px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; text-transform: uppercase; color: white;}
+        .rol-admin { background-color: #8e44ad; }
+        .rol-docente { background-color: #2980b9; }
+        .rol-estudiante { background-color: #f39c12; }
+
+        .btn-borrar { background-color: #c0392b; padding: 6px 12px; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>⚙️ Gestión Escolar</h1>
+        <div>
+            <span id="nombreUser" style="margin-right: 15px;">Admin</span>
+            <a href="index.html" class="btn-logout" onclick="logout()">Cerrar Sesión</a>
+        </div>
+    </div>
+
+    <!-- FORMULARIO DE CREACIÓN -->
+    <div class="panel">
+        <h3>➕ Nuevo Usuario</h3>
+        <form id="form-crear" class="form-grid">
+            <input type="text" id="nombres" placeholder="Nombres" required>
+            <input type="text" id="apellidos" placeholder="Apellidos" required>
+            <input type="email" id="email" placeholder="Email (Usuario)" required>
+            <input type="password" id="password" placeholder="Contraseña" required>
+            
+            <select id="rol" onchange="toggleCurso()">
+                <option value="estudiante">Estudiante</option>
+                <option value="docente">Docente</option>
+                <option value="admin">Administrador</option>
+            </select>
+
+            <select id="curso_id">
+                <option value="1">Curso 10-A</option>
+                <option value="2">Curso 11-A</option>
+            </select>
+
+            <button type="submit" class="btn-crear">Crear Usuario</button>
+        </form>
+    </div>
+
+    <!-- LISTA DE USUARIOS -->
+    <div class="panel">
+        <h3>👥 Base de Datos de Usuarios</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nombre</th>
+                    <th>Email</th>
+                    <th>Rol</th>
+                    <th>Curso</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+            <tbody id="tabla-usuarios">
+                <tr><td colspan="6" style="text-align:center">Cargando...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // Seguridad: Verificar que sea Admin
+    if (localStorage.getItem('usuario_rol') !== 'admin') {
+        alert("Acceso Restringido");
+        window.location.href = 'index.html';
+    }
+    document.getElementById('nombreUser').textContent = localStorage.getItem('usuario_nombre');
+
+    function logout() { localStorage.clear(); }
+
+    function toggleCurso() {
+        const rol = document.getElementById('rol').value;
+        const cursoSelect = document.getElementById('curso_id');
+        cursoSelect.style.display = (rol === 'estudiante') ? 'block' : 'none';
+    }
+
+    async function cargarUsuarios() {
+        try {
+            const res = await fetch('/api/admin/usuarios');
+            const usuarios = await res.json();
+            
+            const tbody = document.getElementById('tabla-usuarios');
+            tbody.innerHTML = '';
+
+            usuarios.forEach(u => {
+                const tr = document.createElement('tr');
+                let badgeClass = 'rol-' + u.rol;
+                
+                tr.innerHTML = `
+                    <td>${u.id}</td>
+                    <td>${u.nombres} ${u.apellidos}</td>
+                    <td>${u.email}</td>
+                    <td><span class="rol-badge ${badgeClass}">${u.rol}</span></td>
+                    <td>${u.curso}</td>
+                    <td>
+                        <button class="btn-borrar" onclick="borrarUsuario(${u.id})">Eliminar</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } catch (e) {
+            console.error(e);
+            alert("Error cargando lista");
+        }
+    }
+
+    document.getElementById('form-crear').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const rol = document.getElementById('rol').value;
+        const datos = {
+            nombres: document.getElementById('nombres').value,
+            apellidos: document.getElementById('apellidos').value,
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value,
+            rol: rol,
+            curso_id: (rol === 'estudiante') ? parseInt(document.getElementById('curso_id').value) : null
+        };
+
+        if(confirm("¿Crear usuario?")) {
+            const res = await fetch('/api/admin/crear', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(datos)
+            });
+            
+            const respuesta = await res.json();
+            if(respuesta.estado === 'ok') {
+                alert("Usuario creado exitosamente");
+                document.getElementById('form-crear').reset();
+                cargarUsuarios();
+            } else {
+                alert("Error: " + respuesta.mensaje);
+            }
+        }
+    });
+
+    async function borrarUsuario(id) {
+        if(!confirm("⚠️ ¿Estás seguro de ELIMINAR al usuario ID " + id + "?\nEsta acción borrará también sus notas.")) return;
+
+        const res = await fetch('/api/admin/borrar', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: id})
+        });
+        
+        cargarUsuarios();
+    }
+
+    // Inicializar
+    toggleCurso();
+    cargarUsuarios();
+</script>
+</body>
+</html>
